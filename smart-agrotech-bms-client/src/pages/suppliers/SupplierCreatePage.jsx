@@ -1,3 +1,4 @@
+import { LayersPlus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -923,7 +924,10 @@ export default function SupplierCreatePage() {
             variant="primary"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Creating Supplier..." : "Create Supplier"}
+            <LayersPlus className="w-4 h-4 mr-2" />
+            <span>
+              {isSubmitting ? "Creating Supplier..." : "Create Supplier"}
+            </span>
           </Button>
         </div>
       </form>

@@ -1,5 +1,6 @@
 // src/pages/sales/SaleCreatePage.jsx
 
+import { LayersPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 
@@ -790,7 +791,11 @@ export default function SaleCreatePage() {
               products.length === 0
             }
           >
-            {isSubmitting ? "Creating sale..." : "Create Sale"}
+            <LayersPlus className="w-4 h-4 mr-2" />
+            <span>
+              {isSubmitting ? "Creating sale..." : "Create Sale"}
+            </span> 
+            
           </Button>
         </div>
       </form>
