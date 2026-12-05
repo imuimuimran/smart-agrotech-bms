@@ -616,6 +616,9 @@ export const initializeGoodsReceipt = async (receiptInput, executionUserId) => {
 
       return {
         productId: incomingItem.productId,
+        productNameSnapshot: poMatch.productNameSnapshot,
+        skuSnapshot: poMatch.skuSnapshot,
+        quantityReceived: incomingItem.receivedQuantity,
         orderedQuantity: poMatch.orderedQuantity,
         receivedQuantity: incomingItem.receivedQuantity,
         unitCost: poMatch.expectedUnitCost, // Lock pricing matrix safely

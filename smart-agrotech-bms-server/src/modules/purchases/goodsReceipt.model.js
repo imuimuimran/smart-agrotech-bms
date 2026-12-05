@@ -42,7 +42,12 @@ const GoodsReceiptSchema = new Schema({
   receiptNumber: { type: String, required: true, unique: true, index: true },
   purchaseOrderId: { type: Schema.Types.ObjectId, ref: 'PurchaseOrder', index: true },
   purchaseOrderVersion: { type: Number, default: 1, required: true },
-  purchaseId: { type: Schema.Types.ObjectId, ref: 'Purchase', required: true, index: true },
+  purchaseId: { 
+    type: Schema.Types.ObjectId, 
+    ref: 'Purchase', 
+    // required: true, This will have to be uncomment later  
+    index: true 
+  },
   supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', required: true, index: true },
   warehouseId: { type: Schema.Types.ObjectId, ref: 'Warehouse', required: true, index: true },
   supplierDeliveryReference: { type: String, required: true },
