@@ -11,6 +11,11 @@ import {
   INVENTORY_TRANSACTION_TYPE,
 } from "./inventory.constants.js";
 
+import {
+  roundMoney,
+  calculateWeightedAverageCost,
+} from "./inventory.utils.js";
+
 
 const toDecimal128 = (value) => {
   return mongoose.Types.Decimal128.fromString(
