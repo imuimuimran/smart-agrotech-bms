@@ -70,7 +70,7 @@ export default function WarehousesPage() {
       <Card>
         <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search warehouse name or code" className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm" /></div>
-          <Button type="submit">Search</Button>
+          <Button type="submit"><Search className="w-4 h-4 mr-2" /> <span>Search</span></Button>
           <Button type="button" variant="secondary" onClick={() => { setSearch(""); setPage(1); }}><RefreshCw size={15} /> Reset</Button>
         </form>
       </Card>

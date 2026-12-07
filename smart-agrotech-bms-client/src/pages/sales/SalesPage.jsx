@@ -1,4 +1,4 @@
-import { LayersPlus } from "lucide-react";
+import { LayersPlus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
@@ -315,9 +315,9 @@ export function SalesPage() {
           </div>
 
           <div className="flex items-end">
-            <Button type="submit" className="w-full">
-              Search
-            </Button>
+            
+            <Button type="submit"><Search className="w-4 h-4 mr-2" /> <span>Search</span></Button>
+            
           </div>
 
           <div>
