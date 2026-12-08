@@ -137,6 +137,7 @@ const prepareSaleItems = async (productsInput, session) => {
       product,
       quantity: item.quantity,
       unitPrice: sellingPrice,
+      unitCost: authoritativeCostBasis,
       discount: item.discount || 0,
     });
   });

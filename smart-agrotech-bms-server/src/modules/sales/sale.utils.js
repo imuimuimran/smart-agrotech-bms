@@ -208,6 +208,7 @@ export const buildSaleItemSnapshot = ({
   product,
   quantity,
   unitPrice,
+  unitCost,
   discount = 0,
 }) => {
   const normalizedQuantity = Number(quantity);
@@ -225,6 +226,7 @@ export const buildSaleItemSnapshot = ({
     sku: product.sku,
     quantity: normalizedQuantity,
     unitPrice: normalizedUnitPrice,
+    unitCost: roundMoney(unitCost),
     discount: normalizedDiscount,
     lineTotal,
   };
