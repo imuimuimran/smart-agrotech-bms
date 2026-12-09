@@ -36,6 +36,8 @@ import { NotificationRoutes } from "../modules/notifications/notification.route.
 
 import { SettingsRoutes } from "../modules/settings/settings.routes.js";
 
+import { inventoryRoutes } from "../modules/inventory/inventory.routes.js";
+
 
 const router = Router();
 
@@ -77,5 +79,7 @@ router.use("/activity-logs", ActivityLogRoutes);
 router.use("/notifications", NotificationRoutes);
 
 router.use("/settings", SettingsRoutes);
+
+router.use("/inventory", inventoryRoutes);
 
 export default router;
