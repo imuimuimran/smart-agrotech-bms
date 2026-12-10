@@ -66,12 +66,9 @@ salePaymentSchema.index({ customerId: 1 });
 salePaymentSchema.index({ createdAt: -1 });
 
 // Soft-delete query filter
-salePaymentSchema.pre(/^find/, function (next) {
-  if (this.getOptions().includeDeleted) {
-    return next();
-  }
+salePaymentSchema.pre(/^find/, function () {
+  if (this.getOptions().includeDeleted) return;
   this.where({ isDeleted: { $ne: true } });
-  next();
 });
 
 export const SalePayment = mongoose.model('SalePayment', salePaymentSchema);

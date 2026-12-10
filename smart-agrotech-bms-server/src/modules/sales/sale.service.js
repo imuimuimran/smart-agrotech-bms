@@ -337,7 +337,7 @@ export const recordSalePayment = async (salePublicId, payload, reqUser) => {
     if (!sale) {
       throw new ApiError(HTTP_STATUS.NOT_FOUND, "Sale record not found.");
     }
-    if (sale.status === "cancelled") {
+    if (sale.status === SALE_STATUS.CANCELLED) {
       throw new ApiError(HTTP_STATUS.BAD_REQUEST, "Payment cannot be recorded against a cancelled sale.");
     }
     if (sale.dueAmount <= 0) {
@@ -480,19 +480,18 @@ export const getSales = async (queryParameters) => {
 */
 
  export const getSaleByPublicId = async (publicId) => {
-  const sale = await Sale.findOne({
-    publicId,
-    isDeleted: false,
-  })
-  .populate("customerId", "publicId name phone email")
-  .populate("warehouseId", "publicId warehouseName warehouseCode")
-  .populate("products.productId", "publicId productName sku");
-  
+  const sale = await Sale.findOne({ publicId, isDeleted: false })
+    .populate("customerId", "publicId name phone email")
+    .populate("warehouseId", "publicId warehouseName warehouseCode")
+    .populate("products.productId", "publicId productName sku");
+
   if (!sale) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, "Sale not found.");
   }
-  
-  return sale;
+
+  const payments = await SalePayment.find({ saleId: sale._id }).sort({ createdAt: -1 });
+
+  return { ...sale.toObject(), payments };
 };
 
 
