@@ -39,6 +39,7 @@ import WarehouseCreatePage from "./pages/warehouses/WarehouseCreatePage.jsx";
 
 import SalesPage from "./pages/sales/SalesPage.jsx";
 import SaleCreatePage from "./pages/sales/SaleCreatePage.jsx";
+import SaleDetailsPage from "./pages/sales/SaleDetailsPage.jsx";
 
 function ForbiddenPage() {
   return (
@@ -98,6 +99,7 @@ export function App() {
         <Route path="/warehouses/new" element={<WarehouseCreatePage />} />
 
         <Route path="/sales/new" element={<SaleCreatePage />} />
+        <Route path="/sales/:publicId" element={<SaleDetailsPage />} />
         <Route path="/sales" element={<SalesPage />} />
 
       </Route>

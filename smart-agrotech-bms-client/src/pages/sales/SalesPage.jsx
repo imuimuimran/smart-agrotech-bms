@@ -1,6 +1,6 @@
 import { LayersPlus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { SaleService } from "../../services/saleService";
 
@@ -315,9 +315,9 @@ export function SalesPage() {
           </div>
 
           <div className="flex items-end">
-            
+
             <Button type="submit"><Search className="w-4 h-4 mr-2" /> <span>Search</span></Button>
-            
+
           </div>
 
           <div>
@@ -454,8 +454,13 @@ export function SalesPage() {
                       key={sale._id || sale.publicId}
                       className="hover:bg-slate-50"
                     >
-                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-900">
+                      {/* <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-slate-900">
                         {sale.invoiceNumber || sale.publicId || "—"}
+                      </td> */}
+                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium">
+                        <Link to={`/sales/${sale.publicId}`} className="text-emerald-700 hover:underline">
+                          {sale.invoiceNumber || sale.publicId || "—"}
+                        </Link>
                       </td>
 
                       <td className="min-w-48 px-6 py-4">
