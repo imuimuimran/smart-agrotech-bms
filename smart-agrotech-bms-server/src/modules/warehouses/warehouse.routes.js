@@ -7,7 +7,12 @@ import validateRequest from "../../middlewares/validate.middleware.js";
 import ROLES from "../../constants/roles.js";
 
 import { WarehouseController } from "./warehouse.controller.js";
-import { createWarehouseSchema, getWarehousesQuerySchema } from "./warehouse.validation.js";
+import {
+  createWarehouseSchema,
+  getWarehousesQuerySchema,
+  warehousePublicIdParamSchema,
+  updateWarehouseSchema,
+} from "./warehouse.validation.js";
 
 const router = Router();
 
@@ -19,22 +24,36 @@ router.post(
   WarehouseController.createWarehouse
 );
 
-/**
- * Get active warehouses.
- *
- * Permissions:
- * Admin, Moderator, Sales
- */
 router.get(
   "/",
   verifyToken,
-  authorize(
-    ROLES.ADMIN,
-    ROLES.MODERATOR,
-    ROLES.SALES
-  ),
+  authorize(ROLES.ADMIN, ROLES.MODERATOR, ROLES.SALES),
   validateRequest(getWarehousesQuerySchema),
   WarehouseController.getWarehouses
+);
+
+router.get(
+  "/:publicId",
+  verifyToken,
+  authorize(ROLES.ADMIN, ROLES.MODERATOR, ROLES.SALES),
+  validateRequest(warehousePublicIdParamSchema),
+  WarehouseController.getWarehouseByPublicId
+);
+
+router.patch(
+  "/:publicId",
+  verifyToken,
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
+  validateRequest(updateWarehouseSchema),
+  WarehouseController.updateWarehouse
+);
+
+router.delete(
+  "/:publicId",
+  verifyToken,
+  authorize(ROLES.ADMIN),
+  validateRequest(warehousePublicIdParamSchema),
+  WarehouseController.deleteWarehouse
 );
 
 export const warehouseRoutes = router;
