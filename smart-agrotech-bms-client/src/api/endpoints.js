@@ -76,8 +76,11 @@ export const API_ENDPOINTS = {
   },
 
   WAREHOUSES: {
-    LIST: "/warehouses",
-    CREATE: "/warehouses",
-  },
+  LIST: "/warehouses",
+  CREATE: "/warehouses",
+  DETAILS: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+  UPDATE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+  DELETE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+},
 
 };
