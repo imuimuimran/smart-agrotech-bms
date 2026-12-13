@@ -71,8 +71,12 @@ export const createPurchaseOrder = async (poInput, userId) => {
     // 4. Evaluate Product Eligibility and Enforce Lifecycle System Blocks
     for (const id of productIds) {
       const prod = productLookupMap[id];
-      if (prod.status === 'ARCHIVED' || prod.status === 'DISCONTINUED') {
-        throw new Error(`Product "${prod.name}" is archived or discontinued and cannot be purchased`);
+      // if (prod.status === 'ARCHIVED' || prod.status === 'DISCONTINUED') {
+      //   throw new Error(`Product "${prod.name}" is archived or discontinued and cannot be purchased`);
+      // }
+
+      if (prod.status !== 'active') {
+        throw new Error(`Product "${prod.productName}" is not active and cannot be purchased`);
       }
     }
 
@@ -176,8 +180,12 @@ const runMidFlightSanityRecheck = async (po, session) => {
   }
 
   for (const prod of products) {
-    if (prod.status === 'ARCHIVED' || prod.status === 'DISCONTINUED') {
-      throw new Error(`Procurement Blocked: Product "${prod.name}" is discontinued or archived.`);
+    // if (prod.status === 'ARCHIVED' || prod.status === 'DISCONTINUED') {
+    //   throw new Error(`Procurement Blocked: Product "${prod.name}" is discontinued or archived.`);
+    // }
+
+    if (prod.status !== 'active') {
+      throw new Error(`Procurement Blocked: Product "${prod.productName}" is not active.`);
     }
   }
 };
@@ -275,6 +283,8 @@ export const approvePurchaseOrder = async (poId, userId, userRole, comment) => {
 
     const oldStatus = po.status;
     po.status = PO_STATUS.APPROVED;
+    po.approvedBy = userId;
+    po.approvedAt = new Date();
     await po.save({ session });
 
     await PurchaseOrderApproval.create([{
