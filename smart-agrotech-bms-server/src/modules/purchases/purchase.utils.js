@@ -4,6 +4,7 @@
  */
 export const calculatePOTotals = (items, shippingCost = 0, otherCharges = 0) => {
   let subtotal = 0;
+  let linesTotal = 0;
 
   const processedItems = items.map(item => {
     const qty = Number(item.orderedQuantity || item.quantity);
@@ -17,6 +18,7 @@ export const calculatePOTotals = (items, shippingCost = 0, otherCharges = 0) => 
     const lineTotal = netAfterDiscount + taxAmount;
 
     subtotal += rawLineTotal;
+    linesTotal += lineTotal;
 
     return {
       productId: item.productId,
@@ -30,7 +32,8 @@ export const calculatePOTotals = (items, shippingCost = 0, otherCharges = 0) => 
 
   const shipping = Number(shippingCost);
   const other = Number(otherCharges);
-  const grandTotal = subtotal + shipping + other;
+  // const grandTotal = subtotal + shipping + other;
+  const grandTotal = linesTotal + shipping + other;
 
   return {
     processedItems,
