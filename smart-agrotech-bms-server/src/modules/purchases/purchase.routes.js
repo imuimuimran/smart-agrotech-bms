@@ -10,6 +10,11 @@ import validateRequest from "../../middlewares/validate.middleware.js";
 
 import ROLES from "../../constants/roles.js";
 
+import {
+  handleListPurchaseOrders,
+  handleGetPurchaseOrderDetails,
+} from "./purchaseOrder.queries.js";
+
 const router = express.Router();
 
 /*
@@ -29,7 +34,8 @@ router.post(
 router.get(
   "/",
   verifyToken,
-  purchaseController.handleGetPOs
+  // purchaseController.handleGetPOs
+  handleListPurchaseOrders
 );
 
 /*
@@ -73,6 +79,18 @@ router.post(
   verifyToken,
   purchaseController.handleReviseRejectedPO
 );
+
+
+
+router.get("/:id([0-9a-fA-F]{24})", verifyToken, handleGetPurchaseOrderDetails);
+
+router.post(
+  "/:id/cancel",
+  verifyToken,
+  authorize(ROLES.ADMIN),
+  purchaseController.handleCancelPO
+);
+
 
 /*
 |--------------------------------------------------------------------------
