@@ -23,6 +23,7 @@ export const generateSupplierPublicId = async () => {
  * @returns {Object} Cleaned supplier payload schema
  */
 export const sanitizeSupplier = (supplier) => ({
+  _id: supplier._id?.toString(),
   publicId: supplier.publicId,
   supplierName: supplier.supplierName,
   supplierCode: supplier.supplierCode,
