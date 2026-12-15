@@ -39,6 +39,10 @@ import WarehouseCreatePage from "./pages/warehouses/WarehouseCreatePage.jsx";
 import WarehouseDetailsPage from "./pages/warehouses/WarehouseDetailsPage.jsx";
 import WarehouseEditPage from "./pages/warehouses/WarehouseEditPage.jsx";
 
+import PurchasesPage from "./pages/purchases/PurchasesPage.jsx";
+import PurchaseCreatePage from "./pages/purchases/PurchaseCreatePage.jsx";
+import PurchaseDetailsPage from "./pages/purchases/PurchaseDetailsPage.jsx";
+
 import SalesPage from "./pages/sales/SalesPage.jsx";
 import SaleCreatePage from "./pages/sales/SaleCreatePage.jsx";
 import SaleDetailsPage from "./pages/sales/SaleDetailsPage.jsx";
@@ -101,6 +105,10 @@ export function App() {
         <Route path="/warehouses/new" element={<WarehouseCreatePage />} />
         <Route path="/warehouses/:publicId" element={<WarehouseDetailsPage />} />
         <Route path="/warehouses/:publicId/edit" element={<WarehouseEditPage />} />
+
+        <Route path="/purchases" element={<PurchasesPage />} />
+        <Route path="/purchases/new" element={<PurchaseCreatePage />} />
+        <Route path="/purchases/:id" element={<PurchaseDetailsPage />} />
 
         <Route path="/sales/new" element={<SaleCreatePage />} />
         <Route path="/sales/:publicId" element={<SaleDetailsPage />} />
