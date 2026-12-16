@@ -35,6 +35,8 @@ import Supplier from '../suppliers/supplier.model.js';
 import { comparePurchaseInvoiceMatrix } from './purchase.utils.js';
 import { InventoryService } from "../inventory/inventory.service.js";
 
+import { Warehouse } from '../warehouses/warehouse.model.js';
+
 export const createPurchaseOrder = async (poInput, userId) => {
   const session = await mongoose.startSession(); // Phase 9.4.32 Transaction Control
   session.startTransaction();
@@ -610,8 +612,21 @@ export const initializeGoodsReceipt = async (receiptInput, executionUserId) => {
     if (!po) throw new Error('Target validation baseline Purchase Order not found.');
 
     // Enforce business workflow bounds: Check if PO is commercialized and cleared
-    if (po.status !== 'READY_FOR_FULFILLMENT' && po.status !== 'SENT_TO_SUPPLIER') {
-      throw new Error(`Workflow Error: PO must be accepted by supplier before receiving items.`);
+    const receivableStatuses = [
+      PO_STATUS.READY_FOR_FULFILLMENT,
+      PO_STATUS.PARTIALLY_RECEIVED,
+      PO_STATUS.SENT_TO_SUPPLIER,
+    ];
+    if (!receivableStatuses.includes(po.status)) {
+      throw new Error('Workflow Error: PO must be accepted by supplier before receiving items.');
+    }
+
+    const warehouse = await Warehouse.findOne({
+      _id: receiptInput.warehouseId,
+      status: 'active',
+    }).session(session);
+    if (!warehouse) {
+      throw new Error('The selected warehouse was not found or is not active.');
     }
 
     // Map item cost arrays dynamically from PO point-in-time snapshots (9.8.42)
@@ -824,7 +839,9 @@ export const postInspectionAndFinalizeReceipt = async (receiptId, inspectionInpu
       }
     }
 
-    po.receivingStatus = allProductsFullyReceived ? 'FULLY_RECEIVED' : 'PARTIALLY_RECEIVED';
+      po.status = allProductsFullyReceived
+      ? PO_STATUS.FULLY_RECEIVED
+      : PO_STATUS.PARTIALLY_RECEIVED;
     await po.save({ session });
 
     await session.commitTransaction();
@@ -868,7 +885,10 @@ export const captureReceivingDiscrepancy = async (receiptId, payloadInput, execu
       if (!targetMatch) throw new Error(`Fraud Guardrail: Product ${incItem.productId} does not exist on this receipt.`);
 
       // Multi-layer validation recalculation checks against client tampering
-      if (incItem.affectedQuantity > targetMatch.receivedQuantity && payloadInput.type !== 'OVER_SHIPMENT') {
+      if (
+        incItem.affectedQuantity > targetMatch.receivedQuantity &&
+        !['OVER_SHIPMENT', 'SHORT_SHIPMENT'].includes(payloadInput.type)
+      ) {
         throw new Error('Arithmetic Mismatch: Affected exception volume cannot exceed physical arrived count.');
       }
 
@@ -943,7 +963,8 @@ export const proposeCaseResolution = async (discrepancyId, resolutionInput, exec
       quantity: resolutionInput.quantity,
       productId: resolutionInput.productId,
       value: resolutionInput.value.toFixed(2),
-      status: 'PROPOSED'
+      status: 'PROPOSED',
+      notes: resolutionInput.notes
     });
     await newResolution.save({ session });
 

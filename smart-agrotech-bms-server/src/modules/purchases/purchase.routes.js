@@ -15,6 +15,11 @@ import {
   handleGetPurchaseOrderDetails,
 } from "./purchaseOrder.queries.js";
 
+import {
+  handleListGoodsReceipts,
+  handleGetGoodsReceiptDetails,
+} from "./goodsReceipt.queries.js";
+
 const router = express.Router();
 
 /*
@@ -141,6 +146,17 @@ router.post(
   "/goods-receipts/:id/inspection",
   verifyToken,
   purchaseController.handleFinalizeReceiptInspection
+);
+
+router.get(
+  "/goods-receipts", 
+  verifyToken, 
+  handleListGoodsReceipts
+);
+router.get(
+  "/goods-receipts/:id([0-9a-fA-F]{24})", 
+  verifyToken, 
+  handleGetGoodsReceiptDetails 
 );
 
 /*
