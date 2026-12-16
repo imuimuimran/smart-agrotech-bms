@@ -124,11 +124,28 @@ export const handleGetPurchaseOrderDetails = async (req, res, next) => {
           .lean(),
       ]);
 
+    // Units already accepted into stock through finalized receipts, per product.
+    const receivedMap = {};
+    receipts
+      .filter((r) => r.status === "FINALIZED")
+      .forEach((r) =>
+        (r.items || []).forEach((item) => {
+          const key = String(item.productId);
+          receivedMap[key] = (receivedMap[key] || 0) + (item.acceptedQuantity || 0);
+        })
+      );
+
+    const serialized = serializePO(po);
+    serialized.items = serialized.items.map((item) => ({
+      ...item,
+      receivedQuantity: receivedMap[item.productId] || 0,
+    }));
+
     return res.status(200).json({
       success: true,
       message: "Purchase order fetched successfully.",
       data: {
-        ...serializePO(po),
+        ...serialized,
         approvals,
         communications,
         supplierResponses,
