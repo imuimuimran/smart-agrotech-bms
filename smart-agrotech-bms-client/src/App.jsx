@@ -43,6 +43,10 @@ import PurchasesPage from "./pages/purchases/PurchasesPage.jsx";
 import PurchaseCreatePage from "./pages/purchases/PurchaseCreatePage.jsx";
 import PurchaseDetailsPage from "./pages/purchases/PurchaseDetailsPage.jsx";
 
+import GoodsReceiptsPage from "./pages/receipts/GoodsReceiptsPage.jsx";
+import GoodsReceiptCreatePage from "./pages/receipts/GoodsReceiptCreatePage.jsx";
+import GoodsReceiptDetailsPage from "./pages/receipts/GoodsReceiptDetailsPage.jsx";
+
 import SalesPage from "./pages/sales/SalesPage.jsx";
 import SaleCreatePage from "./pages/sales/SaleCreatePage.jsx";
 import SaleDetailsPage from "./pages/sales/SaleDetailsPage.jsx";
@@ -109,6 +113,10 @@ export function App() {
         <Route path="/purchases" element={<PurchasesPage />} />
         <Route path="/purchases/new" element={<PurchaseCreatePage />} />
         <Route path="/purchases/:id" element={<PurchaseDetailsPage />} />
+
+        <Route path="/receipts" element={<GoodsReceiptsPage />} />
+        <Route path="/receipts/new" element={<GoodsReceiptCreatePage />} />
+        <Route path="/receipts/:id" element={<GoodsReceiptDetailsPage />} />
 
         <Route path="/sales/new" element={<SaleCreatePage />} />
         <Route path="/sales/:publicId" element={<SaleDetailsPage />} />

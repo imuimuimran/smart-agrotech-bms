@@ -43,6 +43,11 @@ const navigationItems = [
     to: "/purchases", 
     end: false 
   },
+  { 
+    label: "Goods Receipts", 
+    to: "/receipts", 
+    end: false 
+  },
   {
   label: "Sales",
   to: "/sales",

@@ -413,9 +413,17 @@ export default function PurchaseDetailsPage() {
         )}
 
         {["READY_FOR_FULFILLMENT", "PARTIALLY_RECEIVED"].includes(status) && (
-          <p className="text-sm text-slate-600">
-            The supplier accepted this order. The next step is receiving the goods into a warehouse (goods receipts).
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-slate-600">
+              The supplier accepted this order. Record each delivery as a goods receipt.
+            </p>
+            <Link
+              to={`/receipts/new?po=${po._id}`}
+              className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+            >
+              Receive goods
+            </Link>
+          </div>
         )}
         {["FULLY_RECEIVED", "CANCELLED", "CLOSED"].includes(status) && (
           <p className="text-sm text-slate-600">No further action is needed on this order.</p>
@@ -499,7 +507,11 @@ export default function PurchaseDetailsPage() {
       >
         {po.receipts.map((receipt) => (
           <tr key={receipt._id}>
-            <td className="px-6 py-3 font-medium text-slate-800">{receipt.receiptNumber}</td>
+            <td className="px-6 py-3 font-medium">
+              <Link to={`/receipts/${receipt._id}`} className="text-emerald-700 hover:underline">
+                {receipt.receiptNumber}
+              </Link>
+            </td>
             <td className="px-6 py-3 text-slate-600">{receipt.warehouse?.warehouseName || "—"}</td>
             <td className="px-6 py-3">{receipt.status}</td>
             <td className="px-6 py-3">{receipt.inspectionStatus}</td>

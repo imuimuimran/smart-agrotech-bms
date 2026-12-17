@@ -90,4 +90,13 @@ export const API_ENDPOINTS = {
     ACTION: (id, action) => `/purchases/${encodeURIComponent(id)}/${action}`,
   },
 
+    RECEIPTS: {
+    LIST: "/purchases/goods-receipts",
+    CREATE: "/purchases/goods-receipts",
+    DETAILS: (id) => `/purchases/goods-receipts/${encodeURIComponent(id)}`,
+    INSPECTION: (id) => `/purchases/goods-receipts/${encodeURIComponent(id)}/inspection`,
+    DISCREPANCY: (id) => `/purchases/goods-receipts/${encodeURIComponent(id)}/discrepancies`,
+    RESOLVE: (id) => `/purchases/receiving-discrepancies/${encodeURIComponent(id)}/resolve`,
+  },
+
 };
