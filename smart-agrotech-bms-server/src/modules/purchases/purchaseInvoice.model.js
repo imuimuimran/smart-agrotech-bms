@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
-import { 
-  INVOICE_MATCHING_STATUS, 
-  INVOICE_APPROVAL_STATUS, 
-  INVOICE_PAYMENT_STATUS 
+
+import {
+  INVOICE_MATCHING_STATUS,
+  INVOICE_APPROVAL_STATUS,
+  INVOICE_PAYMENT_STATUS,
+  PURCHASE_INVOICE_STATUS_LIST
 } from './purchase.constants.js';
 
 const Schema = mongoose.Schema;
@@ -225,6 +227,12 @@ const PurchaseInvoiceSchema = new Schema({
   grandTotal: {
     type: Schema.Types.Decimal128,
     required: true
+  },
+    status: {
+    type: String,
+    enum: PURCHASE_INVOICE_STATUS_LIST,
+    default: 'DRAFT',
+    index: true
   },
 
   // 3-Way Match Validation States
