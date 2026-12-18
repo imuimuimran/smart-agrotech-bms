@@ -1270,7 +1270,7 @@ export const createPurchaseInvoice = async (invoiceInput, executionUserId) => {
         productId: product._id,
         purchaseOrderItemId: incomingItem.purchaseOrderItemId || poItem._id || null,
         goodsReceiptItemId: incomingItem.goodsReceiptItemId || null,
-        productNameSnapshot: product.name, // Protects transaction history from future product drifts (Page 9)
+        productNameSnapshot: product.productName, // Protects transaction history from future product drifts (Page 9)
         skuSnapshot: product.sku,         // Protects transaction history from future product drifts (Page 9)
         invoicedQuantity: qty,
         unitPrice: toDecimal128(unitPriceNum),
@@ -1399,11 +1399,11 @@ export const processThreeWayInvoiceMatch = async (invoiceId, executionUserId) =>
 
     // Explicit Invoice workflow transition mapping (Page 16)
     if (auditReport.status === 'MATCHED') {
-      invoice.approvalStatus = PURCHASE_INVOICE_STATUS.MATCHED;
+      invoice.status = PURCHASE_INVOICE_STATUS.MATCHED;
     } else if (auditReport.status === 'VARIANCE') {
-      invoice.approvalStatus = PURCHASE_INVOICE_STATUS.VARIANCE_FOUND;
+      invoice.status = PURCHASE_INVOICE_STATUS.VARIANCE_FOUND;
     } else if (auditReport.status === 'BLOCKED') {
-      invoice.approvalStatus = PURCHASE_INVOICE_STATUS.UNDER_REVIEW;
+      invoice.status = PURCHASE_INVOICE_STATUS.UNDER_REVIEW;
     }
 
     // Record sequential verification log context row footprint (Page 4 of 9.10.22)
@@ -1486,7 +1486,7 @@ export const approvePurchaseInvoice = async (invoiceId, executionUserId, userRol
       action: 'APPROVED',
       performedBy: executionUserId,
       performedAt: new Date(),
-      comments: inputData.comment
+      comments: (typeof inputData === 'string' ? inputData : inputData?.comment) || 'Invoice approved.'
     });
 
     invoice.updatedBy = executionUserId;
@@ -1714,7 +1714,7 @@ export const getSupplierDueDashboardSummary = async (filters = {}) => {
     {
       $project: {
         _id: 1,
-        supplierName: '$supplierInfo.name',
+        supplierName: '$supplierInfo.supplierName',
         supplierEmail: '$supplierInfo.email',
         purchaseValue: '$totalPurchaseValue',
         paidAmount: '$totalPaidAmount',
@@ -1795,28 +1795,32 @@ export const recordSupplierInvoicePayment = async (invoiceId, paymentInput, exec
     });
     await paymentRecord.save({ session });
 
-    // 6. Recalculate liability status vectors and step down outstanding parameters (Page 5, 10, 15)
-    const updatedPaidTotal = Number(apLiability.paidAmount.toString()) + incomingAllocation;
-    const updatedOutstandingTotal = Number(apLiability.payableAmount.toString()) - updatedPaidTotal;
+        // 6. Recalculate balances (rounded to 2 decimals to avoid floating-point drift)
+    const round2 = (value) => Math.round(value * 100) / 100;
+    const updatedPaidTotal = round2(Number(apLiability.paidAmount.toString()) + incomingAllocation);
+    const updatedOutstandingTotal = round2(Number(apLiability.payableAmount.toString()) - updatedPaidTotal);
+    const fullyPaid = updatedOutstandingTotal <= 0;
 
     apLiability.paidAmount = mongoose.Types.Decimal128.fromString(updatedPaidTotal.toFixed(2));
-    apLiability.outstandingAmount = mongoose.Types.Decimal128.fromString(updatedOutstandingTotal.toFixed(2));
+    apLiability.outstandingAmount = mongoose.Types.Decimal128.fromString(Math.max(0, updatedOutstandingTotal).toFixed(2));
+    apLiability.status = fullyPaid ? AP_LIFECYCLE.PAID : AP_LIFECYCLE.PARTIALLY_PAID;
 
-    // Dynamic state transition mapping (Page 5, 17-18)
-    if (updatedOutstandingTotal === 0) {
-      apLiability.status = AP_LIFECYCLE.PAID; // Full Settlement cleared (Page 5, 18)
-    } else {
-      apLiability.status = AP_LIFECYCLE.PARTIALLY_PAID; // Partial settlement recorded (Page 5, 17)
-    }
-
-    // Log tracking trail metrics onto the AP sheet directly (Page 12 of 9.10.33)
     apLiability.history.push({
-      action: updatedOutstandingTotal === 0 ? 'FULLY_PAID' : 'PARTIALLY_PAID',
+      action: fullyPaid ? 'FULLY_PAID' : 'PARTIALLY_PAID',
       performedBy: executionUserId,
-      comments: `Recorded ${paymentInput.paymentMethod} settlement allocation: ${incomingAllocation} BDT. Reference: ${paymentInput.reference || 'N/A'}.`
+      comments: `Recorded ${paymentInput.paymentMethod} payment: ${incomingAllocation}. Reference: ${paymentInput.reference || 'N/A'}.`
     });
-
     await apLiability.save({ session });
+
+    // Keep the invoice itself in step with its payable
+    await PurchaseInvoice.updateOne(
+      { _id: apLiability.purchaseInvoiceId },
+      {
+        paymentStatus: fullyPaid ? 'PAID' : 'PARTIALLY_PAID',
+        status: fullyPaid ? PURCHASE_INVOICE_STATUS.PAID : PURCHASE_INVOICE_STATUS.PARTIALLY_PAID,
+      },
+      { session }
+    );
 
     // Commit transaction cleanly, guaranteeing zero partial drift errors (Page 10-11)
     await session.commitTransaction();
