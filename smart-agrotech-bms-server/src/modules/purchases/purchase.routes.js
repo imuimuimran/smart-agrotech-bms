@@ -1,4 +1,11 @@
+import { z } from "zod";
 import express from "express";
+
+import {
+  handleListPurchaseInvoices,
+  handleGetPurchaseInvoiceDetails,
+  handleListAccountsPayable,
+} from "./invoice.queries.js";
 
 import * as purchaseController from "./purchase.controller.js";
 
@@ -19,6 +26,8 @@ import {
   handleListGoodsReceipts,
   handleGetGoodsReceiptDetails,
 } from "./goodsReceipt.queries.js";
+
+const createInvoiceRequestSchema = z.object({ body: createPurchaseInvoiceSchema });
 
 const router = express.Router();
 
@@ -189,16 +198,19 @@ router.post(
 router.post(
   "/purchase-invoices",
   verifyToken,
-  authorize(ROLES.ADMIN, ROLES.FINANCE_MANAGER),
-  validateRequest(createPurchaseInvoiceSchema),
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
+  validateRequest(createInvoiceRequestSchema),
   purchaseController.handleCreatePurchaseInvoice
 );
+
+router.get("/purchase-invoices", verifyToken, handleListPurchaseInvoices);
+router.get("/purchase-invoices/:id([0-9a-fA-F]{24})", verifyToken, handleGetPurchaseInvoiceDetails);
 
 // Match Purchase Invoice
 router.post(
   "/purchase-invoices/:id/match",
   verifyToken,
-  authorize(ROLES.ADMIN, ROLES.FINANCE_MANAGER),
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
   purchaseController.handleMatchPurchaseInvoice
 );
 
@@ -222,7 +234,7 @@ router.post(
 router.post(
   "/purchase-invoices/:id/revise",
   verifyToken,
-  authorize(ROLES.STAFF, ROLES.MANAGER, ROLES.ADMIN),
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
   purchaseController.handleRevisePurchaseInvoice
 );
 
@@ -274,6 +286,13 @@ router.get(
   verifyToken,
   authorize(ROLES.MANAGER, ROLES.ADMIN),
   purchaseController.handleGetSupplierDueDashboard
+);
+
+router.get(
+  "/accounts-payable",
+  verifyToken,
+  authorize(ROLES.ADMIN),
+  handleListAccountsPayable
 );
 
 export default router;
