@@ -1557,44 +1557,88 @@ export const rejectPurchaseInvoice = async (invoiceId, executionUserId, userRole
  * Controlled Invoice Version Revision Branching (Page 7-8, 12)
  * Increments document versions to prevent unlogged direct text overrides.
  */
-export const revisePurchaseInvoice = async (invoiceId, updatedItems, updatedTotals, executionUserId) => {
+export const revisePurchaseInvoice = async (invoiceId, updatedItems, updatedTotals = {}, executionUserId) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
-    const parentInvoice = await PurchaseInvoice.findById(invoiceId).session(session);
-    if (!parentInvoice) throw new Error('Base invoice reference target vanished.');
-    if (parentInvoice.status !== PURCHASE_INVOICE_STATUS.REJECTED) {
+    const invoice = await PurchaseInvoice.findById(invoiceId).session(session);
+    if (!invoice) throw new Error('Base invoice reference target vanished.');
+    if (invoice.status !== PURCHASE_INVOICE_STATUS.REJECTED) {
       throw new Error('State Violation: Only a formally REJECTED invoice can enter the revision track.');
     }
+    if (!Array.isArray(updatedItems) || updatedItems.length === 0) {
+      throw new Error('State Violation: Revised invoice items are required.');
+    }
 
-    // Increment document version to protect data history branching (Page 8)
-    parentInvoice.purchaseOrderVersion += 1;
-    parentInvoice.items = updatedItems;
+    const po = await PurchaseOrder.findById(invoice.purchaseOrderId).session(session);
+    if (!po) throw new Error('Associated Purchase Order not found.');
+    const poItemMap = po.items.reduce((map, item) => {
+      map[item.productId.toString()] = item;
+      return map;
+    }, {});
 
-    // Inject recalculations from backend precision engine utilities (Page 8)
-    parentInvoice.subtotal = mongoose.Types.Decimal128.fromString(Number(updatedTotals.subtotal).toFixed(2));
-    parentInvoice.grandTotal = mongoose.Types.Decimal128.fromString(Number(updatedTotals.grandTotal).toFixed(2));
+    const toDec = (value) => mongoose.Types.Decimal128.fromString(Number(value || 0).toFixed(2));
+    const items = [];
+    let subtotal = 0;
 
-    // Core Reset Rule: Force a complete clear of matching states (Page 8-9)
-    parentInvoice.status = PURCHASE_INVOICE_STATUS.DRAFT;
-    parentInvoice.approvalStatus = 'PENDING';
-    parentInvoice.matchingStatus = 'NOT_STARTED'; // Reset: Must pass through 3-way matching again (Page 9)
-    parentInvoice.matchingResult = null;
+    for (const raw of updatedItems) {
+      const poItem = poItemMap[String(raw.productId)];
+      if (!poItem) throw new Error(`Product ${raw.productId} does not belong to the specified Purchase Order.`);
 
-    parentInvoice.approvalHistory.push({
-      action: 'SUBMITTED',
+      const qty = Number(raw.invoicedQuantity);
+      const price = Number(raw.unitPrice);
+      if (!Number.isInteger(qty) || qty < 0 || !(price >= 0)) {
+        throw new Error('State Violation: Revised quantity or price is invalid.');
+      }
+      const lineSubtotal = qty * price;
+      subtotal += lineSubtotal;
+
+      items.push({
+        productId: poItem.productId,
+        productNameSnapshot: poItem.productNameSnapshot,
+        skuSnapshot: poItem.skuSnapshot,
+        invoicedQuantity: qty,
+        unitPrice: toDec(price),
+        discountAmount: toDec(0),
+        taxAmount: toDec(0),
+        lineSubtotal: toDec(lineSubtotal),
+        lineTotal: toDec(lineSubtotal),
+      });
+    }
+
+    const current = (field) => Number(invoice[field]?.toString() || 0);
+    const discount = Number(updatedTotals.discountAmount ?? current('discountAmount'));
+    const tax = Number(updatedTotals.taxAmount ?? current('taxAmount'));
+    const shipping = Number(updatedTotals.shippingCost ?? current('shippingCost'));
+    const charges = Number(updatedTotals.additionalCharges ?? current('additionalCharges'));
+    const grandTotal = subtotal - discount + tax + shipping + charges;
+
+    invoice.items = items;
+    invoice.subtotal = toDec(subtotal);
+    invoice.discountAmount = toDec(discount);
+    invoice.taxAmount = toDec(tax);
+    invoice.shippingCost = toDec(shipping);
+    invoice.additionalCharges = toDec(charges);
+    invoice.grandTotal = toDec(grandTotal);
+
+    // Reset: the revised invoice must be matched again
+    invoice.status = PURCHASE_INVOICE_STATUS.DRAFT;
+    invoice.approvalStatus = 'PENDING';
+    invoice.matchingStatus = 'NOT_STARTED';
+    invoice.matchingResult = undefined;
+
+    invoice.approvalHistory.push({
+      action: 'REVISED',
       performedBy: executionUserId,
       performedAt: new Date(),
-      comments: `Controlled revision submitted. Advanced to Version ${parentInvoice.purchaseOrderVersion}.`
+      comments: 'Invoice revised after rejection and returned to draft.'
     });
-
-    parentInvoice.updatedBy = executionUserId;
-    await parentInvoice.save({ session });
+    invoice.updatedBy = executionUserId;
+    await invoice.save({ session });
 
     await session.commitTransaction();
-    return parentInvoice;
-
+    return invoice;
   } catch (error) {
     await session.abortTransaction();
     throw error;
