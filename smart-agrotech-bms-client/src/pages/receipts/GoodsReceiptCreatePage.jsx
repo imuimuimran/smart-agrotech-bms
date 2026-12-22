@@ -67,7 +67,7 @@ export default function GoodsReceiptCreatePage() {
   // Load the chosen order and pre-fill the remaining quantities
   useEffect(() => {
     if (!poId) {
-    //   setPo(null);
+      setPo(null);
       return undefined;
     }
     let active = true;
