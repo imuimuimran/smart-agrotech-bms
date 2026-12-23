@@ -93,23 +93,9 @@ const PurchaseSchema = new Schema({
   updatedBy: { type: Schema.Types.ObjectId, ref: 'User' }
 }, { timestamps: true });
 
-// --- PURCHASE PAYMENT SCHEMA ---
-const PurchasePaymentSchema = new Schema({
-  paymentNumber: { type: String, required: true, unique: true, index: true },
-  purchaseId: { type: Schema.Types.ObjectId, ref: 'Purchase', required: true, index: true },
-  supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', required: true, index: true },
-  paymentDate: { type: Date, default: Date.now, index: true },
-  amount: { type: Schema.Types.Decimal128, required: true },
-  paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
-  reference: { type: String }, // Bank transaction ID, Cheque number, etc.
-  status: { type: String, enum: ['PENDING', 'COMPLETED', 'CANCELLED'], default: 'COMPLETED', index: true },
-  notes: { type: String },
-  recordedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }
-}, { timestamps: true });
-
 // Compound validation: A supplier invoice / reference sequence can be duplicate globally, but must be unique per supplier boundary
 PurchaseSchema.index({ supplierId: 1, purchaseNumber: 1 });
 
 export const PurchaseOrder = mongoose.model('PurchaseOrder', PurchaseOrderSchema);
 export const Purchase = mongoose.model('Purchase', PurchaseSchema);
-export const PurchasePayment = mongoose.model('PurchasePayment', PurchasePaymentSchema);
+
