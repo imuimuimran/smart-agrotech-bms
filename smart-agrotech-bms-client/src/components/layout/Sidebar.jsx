@@ -48,6 +48,16 @@ const navigationItems = [
     to: "/receipts", 
     end: false 
   },
+  { 
+      label: "Invoices", 
+      to: "/invoices", 
+      end: false 
+    },
+  { 
+    label: "Accounts Payable", 
+    to: "/accounts-payable", 
+    end: false 
+  },
   {
   label: "Sales",
   to: "/sales",

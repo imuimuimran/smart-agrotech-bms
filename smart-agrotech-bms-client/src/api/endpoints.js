@@ -99,4 +99,16 @@ export const API_ENDPOINTS = {
     RESOLVE: (id) => `/purchases/receiving-discrepancies/${encodeURIComponent(id)}/resolve`,
   },
 
+    INVOICES: {
+    LIST: "/purchases/purchase-invoices",
+    CREATE: "/purchases/purchase-invoices",
+    DETAILS: (id) => `/purchases/purchase-invoices/${encodeURIComponent(id)}`,
+    ACTION: (id, action) => `/purchases/purchase-invoices/${encodeURIComponent(id)}/${action}`,
+  },
+  
+  ACCOUNTS_PAYABLE: {
+    LIST: "/purchases/accounts-payable",
+    SUPPLIER_DUE: "/purchases/accounts-payable/supplier-due",
+  },
+
 };

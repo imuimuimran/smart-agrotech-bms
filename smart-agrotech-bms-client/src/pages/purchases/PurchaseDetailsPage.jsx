@@ -428,6 +428,16 @@ export default function PurchaseDetailsPage() {
         {["FULLY_RECEIVED", "CANCELLED", "CLOSED"].includes(status) && (
           <p className="text-sm text-slate-600">No further action is needed on this order.</p>
         )}
+
+        {["PARTIALLY_RECEIVED", "FULLY_RECEIVED"].includes(status) && (
+          <Link
+            to={`/invoices/new?po=${po._id}`}
+            className="inline-block rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+          >
+            Enter supplier invoice
+          </Link>
+        )}
+        
       </Card>
 
       <TableCard
