@@ -102,12 +102,9 @@ expenseSchema.query.withDeleted = function () {
   return this.setOptions({ withDeleted: true });
 };
 
-expenseSchema.pre(/^find/, function (next) {
-  if (this.getOptions().withDeleted) {
-    return next();
-  }
+expenseSchema.pre(/^find/, function () {
+  if (this.getOptions().withDeleted) return;
   this.where({ isDeleted: false });
-  next();
 });
 
 // High-Performance Reporting Compound Indexes
