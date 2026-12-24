@@ -3,11 +3,16 @@ import ApiError from "../../shared/ApiError.js";
 import { getNextSequence } from "../../utils/sequence.util.js";
 import QueryBuilder from "../../builder/QueryBuilder.js";
 import Expense from "./expense.model.js";
-import { 
+import {
   EXPENSE_MESSAGES,
+  EXPENSE_CATEGORY_LIST,
+  EXPENSE_PAYMENT_METHOD_LIST,
+  EXPENSE_STATUS_LIST,
   EXPENSE_SEARCHABLE_FIELDS,
   EXPENSE_FILTERABLE_FIELDS,
-  EXPENSE_SORTABLE_FIELDS 
+  EXPENSE_SORTABLE_FIELDS,
+  EXPENSE_HISTORY_FILTERABLE_FIELDS,
+  EXPENSE_HISTORY_SORTABLE_FIELDS,
 } from "./expense.constants.js";
 import {
   normalizeExpensePayload,
@@ -16,36 +21,53 @@ import {
   formatExpenseNumber,
 } from "./expense.utils.js";
 
-/**
- * Creates a new business expense record.
- * Safe Boundary: Never spreads arbitrary payload fields to prevent property injections.
- *
- * @param {Object} payload - The raw incoming validation request body
- * @param {Object} reqUser - The authenticated request identity context token object
- * @returns {Promise<Object>} The sanitized expense document JSON footprint
- */
-const createExpense = async (payload, reqUser) => {
-  // 1. Normalize client input parsing blocks
-  const normalizedData = normalizeExpensePayload(payload);
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  // 2. Defensive amount value validations
-  if (!normalizedData.amount || Number(normalizedData.amount) <= 0) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      EXPENSE_MESSAGES.INVALID_AMOUNT
-    );
+/**
+ * Builds the MongoDB filter for the expense list from the query string.
+ * Supported: search, category, paymentMethod, status, dateFrom, dateTo.
+ */
+const buildExpenseFilter = (query = {}) => {
+  const filter = { isDeleted: false };
+
+  if (EXPENSE_CATEGORY_LIST.includes(query.category)) filter.category = query.category;
+  if (EXPENSE_PAYMENT_METHOD_LIST.includes(query.paymentMethod)) filter.paymentMethod = query.paymentMethod;
+  if (EXPENSE_STATUS_LIST.includes(query.status)) filter.status = query.status;
+
+  const range = {};
+  if (query.dateFrom) {
+    const from = new Date(query.dateFrom);
+    if (!Number.isNaN(from.getTime())) range.$gte = from;
+  }
+  if (query.dateTo) {
+    const to = new Date(query.dateTo);
+    if (!Number.isNaN(to.getTime())) {
+      to.setUTCHours(23, 59, 59, 999);
+      range.$lte = to;
+    }
+  }
+  if (Object.keys(range).length > 0) filter.expenseDate = range;
+
+  if (query.search && String(query.search).trim()) {
+    const pattern = { $regex: escapeRegex(String(query.search).trim()), $options: "i" };
+    filter.$or = EXPENSE_SEARCHABLE_FIELDS.map((field) => ({ [field]: pattern }));
   }
 
-  // 3. Atomic enterprise public ID sequence retrieval
-  const sequence = await getNextSequence("expense");
-  const publicId = formatExpensePublicId(sequence); //
+  return filter;
+};
 
-  // 4. Atomic business expense document serial generation
+const createExpense = async (payload, reqUser) => {
+  const normalizedData = normalizeExpensePayload(payload);
+
+  if (!normalizedData.amount || Number(normalizedData.amount) <= 0) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, EXPENSE_MESSAGES.INVALID_AMOUNT);
+  }
+
+  const sequence = await getNextSequence("expense");
+  const publicId = formatExpensePublicId(sequence);
   const expenseNumber = formatExpenseNumber(sequence);
 
-  // 5. Construct server-controlled document property maps
-  // We align with user object schema fields to pull actor reference hooks correctly
-  const finalExpenseData = {
+  const expense = await Expense.create({
     publicId,
     expenseNumber,
     category: normalizedData.category,
@@ -55,166 +77,112 @@ const createExpense = async (payload, reqUser) => {
     reference: normalizedData.reference || "",
     description: normalizedData.description || "",
     status: normalizedData.status || "ACTIVE",
-    createdBy: reqUser.id || reqUser.publicId, // Fallback safe matching for global hooks
+    createdBy: reqUser.id || reqUser.publicId,
     updatedBy: reqUser.id || reqUser.publicId,
-  };
+  });
 
-  // 6. Persist down to MongoDB collection instances
-  const expense = await Expense.create(finalExpenseData);
-
-  // 7. Return sanitized representation mapping layer
   return sanitizeExpense(expense);
 };
 
 /**
- * Fetch paginated, filtered, and sorted business expenses from DB.
+ * Paginated list. meta also carries totalAmount: the sum of every expense
+ * that matches the filters (not just the current page).
  */
-const getExpenses = async (query) => {
-  const expenseQuery = new QueryBuilder(
-    Expense.find({ isDeleted: false }),
-    query
-  )
-    .search(EXPENSE_SEARCHABLE_FIELDS)
-    .filter(EXPENSE_FILTERABLE_FIELDS)
+const getExpenses = async (query = {}) => {
+  const filter = buildExpenseFilter(query);
+
+  const expenseQuery = new QueryBuilder(Expense.find(filter), query)
     .sort(EXPENSE_SORTABLE_FIELDS)
     .paginate()
     .fields();
 
-  const data = await expenseQuery.modelQuery;
-  const meta = await expenseQuery.countTotal();
+  const [data, meta, totals] = await Promise.all([
+    expenseQuery.modelQuery,
+    expenseQuery.countTotal(),
+    Expense.aggregate([
+      { $match: filter },
+      { $group: { _id: null, totalAmount: { $sum: { $toDouble: "$amount" } } } },
+    ]),
+  ]);
 
   return {
-    meta,
-    data: data.map(sanitizeExpense), // Applies server-side sanitation to every item row
+    meta: { ...meta, totalAmount: Number((totals[0]?.totalAmount || 0).toFixed(2)) },
+    data: data.map(sanitizeExpense),
   };
 };
 
-
-/**
- * Retrieves a single business expense by its public identifier.
- * Safe Boundary: Rejects lookups against soft-deleted records.
- * 
- * @param {string} publicId - Unique API-facing business identifier string
- * @returns {Promise<Object>} The sanitized expense document structure
- */
 const getExpenseByPublicId = async (publicId) => {
-  const expense = await Expense.findOne({
-    publicId,
-    isDeleted: false, // Strict exclusion boundary guard
-  });
-
+  const expense = await Expense.findOne({ publicId, isDeleted: false });
   if (!expense) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      EXPENSE_MESSAGES.NOT_FOUND
-    );
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, EXPENSE_MESSAGES.NOT_FOUND);
   }
-
   return sanitizeExpense(expense);
 };
 
-
 /**
- * Updates an active business expense by its publicId.
- * Final Business-Security Boundary: Explicitly purges protected/immutable data elements.
- * 
- * @param {string} publicId - Unique API-facing business tracker identifier
- * @param {Object} payload - The raw partial request changes from the client body
- * @param {Object} reqUser - The authenticated request identity context token object
- * @returns {Promise<Object>} The sanitized updated expense document JSON footprint
+ * Partial update: only the fields that were actually sent are changed.
+ * (The old version replaced reference and description with "" whenever
+ * they were left out of the request.)
  */
 const updateExpense = async (publicId, payload, reqUser) => {
-  // 1. Revalidate that the target expense exists and is not soft-deleted
-  const expense = await Expense.findOne({
-    publicId,
-    isDeleted: false,
-  });
-
-  if (!expense) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      EXPENSE_MESSAGES.NOT_FOUND
-    );
-  }
-
-  // 2. Normalize input through the helper utility
-  const normalizedData = normalizeExpensePayload(payload);
-
-  /*
-   --------------------------------
-   Protected Fields Isolation Layer
-   --------------------------------
-   */
-  delete normalizedData.publicId;
-  delete normalizedData.expenseNumber;
-  delete normalizedData.createdBy;
-  delete normalizedData.updatedBy;
-  delete normalizedData.isDeleted;
-  delete normalizedData.deletedAt;
-  delete normalizedData.deletedBy;
-  delete normalizedData.createdAt;
-  delete normalizedData.updatedAt;
-
-  /*
-   --------------------------------
-   Defensive Amount Validation
-   --------------------------------
-   */
-  if (
-    normalizedData.amount !== undefined &&
-    Number(normalizedData.amount) <= 0
-  ) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      EXPENSE_MESSAGES.INVALID_AMOUNT
-    );
-  }
-
-  /*
-   --------------------------------
-   Server-Controlled Audit Tracking
-   --------------------------------
-   */
-  normalizedData.updatedBy = reqUser.id || reqUser.publicId;
-
-  // 3. Persist modifications using atomic $set operators
-  const updatedExpense = await Expense.findOneAndUpdate(
-    {
-      publicId,
-      isDeleted: false,
-    },
-    {
-      $set: normalizedData,
-    },
-    {
-      new: true, // Returns the newly mutated document
-      runValidators: true, // Forces Mongoose schema-level checks
+  const changes = {};
+  if (payload.category !== undefined) changes.category = payload.category;
+  if (payload.amount !== undefined) {
+    if (Number(payload.amount) <= 0) {
+      throw new ApiError(HTTP_STATUS.BAD_REQUEST, EXPENSE_MESSAGES.INVALID_AMOUNT);
     }
+    changes.amount = payload.amount;
+  }
+  if (payload.expenseDate !== undefined) changes.expenseDate = payload.expenseDate;
+  if (payload.paymentMethod !== undefined) changes.paymentMethod = payload.paymentMethod;
+  if (payload.reference !== undefined) changes.reference = String(payload.reference).trim();
+  if (payload.description !== undefined) changes.description = String(payload.description).trim();
+
+  if (Object.keys(changes).length === 0) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, "Provide at least one field to update.");
+  }
+
+  changes.updatedBy = reqUser.id || reqUser.publicId;
+
+  const updated = await Expense.findOneAndUpdate(
+    { publicId, isDeleted: false },
+    { $set: changes },
+    { new: true, runValidators: true }
   );
 
-  if (!updatedExpense) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      EXPENSE_MESSAGES.NOT_FOUND
-    );
+  if (!updated) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, EXPENSE_MESSAGES.NOT_FOUND);
   }
-
-  return sanitizeExpense(updatedExpense); // Return sanitized representation mapping layer
+  return sanitizeExpense(updated);
 };
 
 /**
- * Fetch a complete historical audit trail of all business expenses.
- * Safe Boundary: Bypasses automatic soft-delete omission layers to read all records.
- * 
- * @param {Object} query - Incoming raw req.query pagination parameters
- * @returns {Promise<Object>} Paginated meta data and historical logs array
+ * Soft delete: the record is voided and hidden from the list, but kept for history.
  */
-const getExpenseHistory = async (query) => {
-  // Enforces query tracking over all active and soft-deleted records explicitly
-  const expenseQuery = new QueryBuilder(
-    Expense.find({}).withDeleted(), // Custom pre-hook override to read everything
-    query
-  )
+const deleteExpense = async (publicId, reqUser) => {
+  const actor = reqUser.id || reqUser.publicId;
+  const deleted = await Expense.findOneAndUpdate(
+    { publicId, isDeleted: false },
+    {
+      $set: {
+        isDeleted: true,
+        status: "VOIDED",
+        deletedAt: new Date(),
+        deletedBy: actor,
+        updatedBy: actor,
+      },
+    },
+    { new: true }
+  );
+
+  if (!deleted) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, EXPENSE_MESSAGES.NOT_FOUND);
+  }
+  return sanitizeExpense(deleted);
+};
+
+const getExpenseHistory = async (query = {}) => {
+  const expenseQuery = new QueryBuilder(Expense.find({}).withDeleted(), query)
     .search(EXPENSE_SEARCHABLE_FIELDS)
     .filter(EXPENSE_HISTORY_FILTERABLE_FIELDS)
     .sort(EXPENSE_HISTORY_SORTABLE_FIELDS)
@@ -224,18 +192,14 @@ const getExpenseHistory = async (query) => {
   const data = await expenseQuery.modelQuery;
   const meta = await expenseQuery.countTotal();
 
-  return {
-    meta,
-    data: data.map(sanitizeExpense), // Formats each row with its full audit visibility tracking fields
-  };
+  return { meta, data: data.map(sanitizeExpense) };
 };
 
-// Update your exported service engine block explicitly
 export const ExpenseService = {
   createExpense,
   getExpenses,
   getExpenseByPublicId,
   updateExpense,
+  deleteExpense,
   getExpenseHistory,
 };
-
