@@ -79,13 +79,7 @@ const updateExpense = catchAsync(async (req, res) => {
  * Route: DELETE /api/v1/expenses/:publicId
  */
 const deleteExpense = catchAsync(async (req, res) => {
-  // If your expense service doesn't have deleteExpense yet, we pass a temporary success message
-  // Or delegate to the service layer if it exists. For now, this resolves the ReferenceError.
-  const result = await ExpenseService.updateExpense(
-    req.params.publicId, 
-    { status: "VOIDED", isDeleted: true, deletedAt: new Date(), deletedBy: req.user.id }, 
-    req.user
-  );
+  const result = await ExpenseService.deleteExpense(req.params.publicId, req.user);
 
   sendResponse({
     res,
