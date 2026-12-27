@@ -6,22 +6,19 @@ import { SALE_RETURN_STATUS, SALE_RETURN_TYPE } from "../sales/saleReturn.consta
 import Customer from "../customers/customer.model.js";
 import { AccountsPayable } from "../purchases/accountsPayable.model.js";
 import Supplier from "../suppliers/supplier.model.js";
-import { Purchase } from "../purchases/purchase.model.js";
+import { PurchaseInvoice } from "../purchases/purchaseInvoice.model.js";
 import Product from "../products/product.model.js";
 import { ProductWarehouseStock } from "../inventory/productWarehouseStock.model.js";
 import { InventoryTransaction } from "../purchases/inventoryTransaction.model.js";
 import { getDateRange } from "./report.utils.js";
-import { REPORTABLE_PURCHASE_STATUSES } from "./report.constants.js";
 import { Expense } from "../expenses/expense.model.js";
 
 const REVENUE_SALE_STATUSES = [
   SALE_STATUS.CONFIRMED,
-  SALE_STATUS.PARTIALLY_RECEIVED,
-  SALE_STATUS.RECEIVED,
   SALE_STATUS.PARTIAL_PAID,
   SALE_STATUS.PAID,
-  SALE_STATUS.RETURNED,
   SALE_STATUS.COMPLETED,
+  SALE_STATUS.RETURNED,
 ];
 
 /**
@@ -30,11 +27,12 @@ const REVENUE_SALE_STATUSES = [
  */
 const getSalesReport = async (query) => {
   const { period = "daily", startDate, endDate } = query;
-  
+
   const { start, end } = getDateRange({ period, startDate, endDate });
 
   const matchStage = {
     isDeleted: false, // Enforce our global soft-delete system contract
+    status: { $in: REVENUE_SALE_STATUSES },
     saleDate: {
       $gte: start,
       $lte: end,
@@ -85,33 +83,26 @@ const getSalesReport = async (query) => {
  */
 const getPurchaseReport = async (query) => {
   const { period = "daily", startDate, endDate } = query;
-  
+
   const { start, end } = getDateRange({ period, startDate, endDate });
 
-  const matchStage = {
-    isDeleted: false, // Enforce our global soft-delete preprocessing core firewall
-    purchaseDate: {
-      $gte: start,
-      $lte: end,
-    },
-    status: {
-      $in: REPORTABLE_PURCHASE_STATUSES,
-    },
-  };
-
-  const [summary] = await Purchase.aggregate([
+  // Purchases are counted when the supplier's invoice is approved.
+  const [summary] = await PurchaseInvoice.aggregate([
     {
-      $match: matchStage,
+      $match: {
+        approvalStatus: "APPROVED",
+        invoiceDate: { $gte: start, $lte: end },
+      },
     },
     {
       $group: {
         _id: null,
         totalPurchases: { $sum: 1 },
         totalSubtotal: { $sum: { $toDouble: "$subtotal" } },
-        totalDiscount: { $sum: { $toDouble: "$discount" } },
-        totalTax: { $sum: { $toDouble: "$tax" } },
+        totalDiscount: { $sum: { $toDouble: "$discountAmount" } },
+        totalTax: { $sum: { $toDouble: "$taxAmount" } },
         totalShippingCost: { $sum: { $toDouble: "$shippingCost" } },
-        totalOtherCharges: { $sum: { $toDouble: "$otherCharges" } },
+        totalOtherCharges: { $sum: { $toDouble: "$additionalCharges" } },
         totalAmount: { $sum: { $toDouble: "$grandTotal" } },
       },
     },
@@ -146,24 +137,26 @@ const getPurchaseReport = async (query) => {
 };
 
 const getCurrentStockReport = async () => {
-  const data = await ProductWarehouseStock.find({ isDeleted: false }) // Enforce soft-delete contract
+  const data = await ProductWarehouseStock.find({})
     .populate("productId", "publicId productName sku inventoryConfig status")
     .populate("warehouseId", "publicId warehouseName warehouseCode")
     .sort({ updatedAt: -1 });
 
-  return data.map((stock) => ({
-    product: stock.productId,
-    warehouse: stock.warehouseId,
-    physicalOnHand: Number(stock.physicalOnHand || 0),
-    reservedStock: Number(stock.reservedStock || 0),
-    availableStock: Number(stock.availableStock || 0),
-    averageUnitCost: Number(stock.averageUnitCost || 0),
-    stockValue: Number(stock.physicalOnHand || 0) * Number(stock.averageUnitCost || 0),
-  }));
+  return data
+    .filter((stock) => stock.productId && stock.warehouseId)
+    .map((stock) => ({
+      product: stock.productId,
+      warehouse: stock.warehouseId,
+      physicalOnHand: Number(stock.physicalOnHand || 0),
+      reservedStock: Number(stock.reservedStock || 0),
+      availableStock: Number(stock.availableStock || 0),
+      averageUnitCost: Number(stock.averageUnitCost || 0),
+      stockValue: Number(stock.physicalOnHand || 0) * Number(stock.averageUnitCost || 0),
+    }));
 };
 
 const getLowStockReport = async () => {
-  const data = await ProductWarehouseStock.find({ isDeleted: false }) // Enforce soft-delete contract
+  const data = await ProductWarehouseStock.find({})
     .populate("productId", "publicId productName sku inventoryConfig status")
     .populate("warehouseId", "publicId warehouseName warehouseCode");
 
@@ -176,7 +169,7 @@ const getLowStockReport = async () => {
 
       const availableStock = Number(stock.availableStock || 0);
       const reorderLevel = Number(product.inventoryConfig?.reorderLevel || 0);
-      
+
       // Strict rule boundary: must have active stock left, but at or below the reorder point
       return availableStock > 0 && availableStock <= reorderLevel;
     })
@@ -192,14 +185,13 @@ const getLowStockReport = async () => {
 
 const getOutOfStockReport = async () => {
   const data = await ProductWarehouseStock.find({
-    isDeleted: false, // Enforce soft-delete contract
     availableStock: { $lte: 0 },
   })
     .populate("productId", "publicId productName sku inventoryConfig status")
     .populate("warehouseId", "publicId warehouseName warehouseCode");
 
   return data
-    .filter((stock) => 
+    .filter((stock) =>
       stock.productId &&
       !stock.productId.isDeleted &&
       stock.productId.status === "active" &&
@@ -217,7 +209,7 @@ const getOutOfStockReport = async () => {
 
 const getInventoryMovementReport = async (query) => {
   const { startDate, endDate } = query;
-  const matchStage = { isDeleted: false }; // Enforce soft-delete preprocessing filter contract
+  const matchStage = {};
 
   if (startDate || endDate) {
     matchStage.createdAt = {};
@@ -283,7 +275,7 @@ const getInventoryMovementReport = async (query) => {
         transactionType: 1,
         referenceType: 1,
         referenceId: 1,
-        unitCost: 1,
+        unitCost: { $toDouble: "$unitCost" },
         postedBy: 1,
         createdAt: 1,
       },
@@ -298,7 +290,7 @@ const getInventoryMovementReport = async (query) => {
  */
 const getExpenseReport = async (query) => {
   const { period = "daily", startDate, endDate } = query;
-  
+
   const { start, end } = getDateRange({ period, startDate, endDate });
 
   const matchStage = {
@@ -491,19 +483,31 @@ const getProfitLossReport = async (query) => {
   // ============================================================
   // 1. SALES REVENUE + COST OF GOODS SOLD (COGS) AGGREGATION
   // ============================================================
-  const [salesSummary] = await Sale.aggregate([
+  const saleMatch = {
+    isDeleted: false,
+    status: { $in: REVENUE_SALE_STATUSES },
+    saleDate: { $gte: start, $lte: end },
+  };
+
+  // Revenue is the sale total (after any sale-level discount).
+  const [revenueSummary] = await Sale.aggregate([
+    { $match: saleMatch },
     {
-      $match: {
-        isDeleted: false,
-        status: { $in: REVENUE_SALE_STATUSES },
-        saleDate: { $gte: start, $lte: end },
+      $group: {
+        _id: null,
+        totalSales: { $sum: 1 },
+        grossRevenue: { $sum: { $toDouble: "$totalAmount" } },
       },
     },
+  ]);
+
+  // Cost of goods sold comes from the cost snapshot saved on each sale line.
+  const [cogsSummary] = await Sale.aggregate([
+    { $match: saleMatch },
     { $unwind: "$products" },
     {
       $group: {
         _id: null,
-        grossRevenue: { $sum: { $toDouble: "$products.lineTotal" } },
         grossCOGS: {
           $sum: {
             $multiply: [
@@ -512,18 +516,15 @@ const getProfitLossReport = async (query) => {
             ],
           },
         },
-        totalSales: { $addToSet: "$_id" },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        grossRevenue: 1,
-        grossCOGS: 1,
-        totalSales: { $size: "$totalSales" },
       },
     },
   ]);
+
+  const salesSummary = {
+    totalSales: revenueSummary?.totalSales || 0,
+    grossRevenue: revenueSummary?.grossRevenue || 0,
+    grossCOGS: cogsSummary?.grossCOGS || 0,
+  };
 
   // ============================================================
   // 2. COMPLETED RETURNS / EXCHANGES COST SNAPSHOTS AGGREGATION
@@ -728,8 +729,7 @@ const getSupplierDueReport = async (query = {}) => {
 
   // 1. Initialize match filtering criteria (Enforce active soft-delete firewalls)
   const matchStage = {
-    isDeleted: false,
-    status: { $ne: "PAID" },
+    status: { $nin: ["PAID", "CANCELLED"] },
   };
 
   // Optional supplier filter boundary checking
@@ -770,7 +770,7 @@ const getSupplierDueReport = async (query = {}) => {
               {
                 $and: [
                   { $lt: ["$dueDate", new Date()] },
-                  { $ne: ["$status", "PAID"] },
+                  { $not: [{ $in: ["$status", ["PAID", "CANCELLED"]] }] },
                 ],
               },
               { $toDouble: "$outstandingAmount" },
@@ -784,7 +784,7 @@ const getSupplierDueReport = async (query = {}) => {
               {
                 $and: [
                   { $lt: ["$dueDate", new Date()] },
-                  { $ne: ["$status", "PAID"] },
+                  { $not: [{ $in: ["$status", ["PAID", "CANCELLED"]] }] },
                 ],
               },
               1,
