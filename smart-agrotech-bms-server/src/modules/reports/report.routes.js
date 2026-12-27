@@ -5,6 +5,7 @@ import validateRequest from "../../middlewares/validate.middleware.js";
 import ROLES from "../../constants/roles.js";
 import { ReportController } from "./report.controller.js";
 import { ReportValidation } from "./report.validation.js";
+import { handleGetDashboard } from "./dashboard.queries.js";
 
 const router = express.Router();
 
@@ -98,6 +99,13 @@ router.get(
   authorize(ROLES.ADMIN),
   validateRequest(ReportValidation.supplierDueReportSchema),
   ReportController.getSupplierDueReport
+);
+
+router.get(
+  "/dashboard",
+  verifyToken,
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
+  handleGetDashboard
 );
 
 // FIX: Convert default export to strict explicit named export
