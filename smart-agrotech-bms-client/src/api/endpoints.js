@@ -119,4 +119,18 @@ export const API_ENDPOINTS = {
     DELETE: (publicId) => `/expenses/${encodeURIComponent(publicId)}`,
   },
 
+  REPORTS: {
+    DASHBOARD: "/reports/dashboard",
+    SALES: "/reports/sales",
+    PURCHASES: "/reports/purchases",
+    EXPENSES: "/reports/expenses",
+    REVENUE: "/reports/revenue",
+    PROFIT_LOSS: "/reports/profit-loss",
+    STOCK_CURRENT: "/reports/inventory/current",
+    STOCK_LOW: "/reports/inventory/low-stock",
+    STOCK_OUT: "/reports/inventory/out-of-stock",
+    CUSTOMER_DUE: "/reports/customer-due",
+    SUPPLIER_DUE: "/reports/supplier-due",
+  },
+
 };

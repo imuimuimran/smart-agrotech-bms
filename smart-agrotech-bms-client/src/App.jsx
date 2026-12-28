@@ -59,6 +59,8 @@ import SaleDetailsPage from "./pages/sales/SaleDetailsPage.jsx";
 import ExpensesPage from "./pages/expenses/ExpensesPage.jsx";
 import ExpenseFormPage from "./pages/expenses/ExpenseFormPage.jsx";
 
+import ReportsPage from "./pages/reports/ReportsPage.jsx";
+
 function ForbiddenPage() {
   return (
     <main className="p-8">
@@ -138,6 +140,8 @@ export function App() {
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/expenses/new" element={<ExpenseFormPage />} />
         <Route path="/expenses/:publicId/edit" element={<ExpenseFormPage />} />
+
+        <Route path="/reports" element={<ReportsPage />} />
 
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -68,6 +68,11 @@ const navigationItems = [
     to: "/expenses",
     end: false
   },
+  {
+    label: "Reports",
+    to: "/reports",
+    end: false
+  },
 ];
 
 export function Sidebar({ isOpen, onClose }) {
