@@ -28,41 +28,46 @@ const navigationItems = [
     to: "/suppliers",
     end: false
   },
-  { 
-    label: "Customers", 
-    to: "/customers", 
-    end: false 
-  },
-  { 
-    label: "Warehouses", 
-    to: "/warehouses", 
-    end: false 
-  },
-  { 
-    label: "Purchases", 
-    to: "/purchases", 
-    end: false 
-  },
-  { 
-    label: "Goods Receipts", 
-    to: "/receipts", 
-    end: false 
-  },
-  { 
-      label: "Invoices", 
-      to: "/invoices", 
-      end: false 
-    },
-  { 
-    label: "Accounts Payable", 
-    to: "/accounts-payable", 
-    end: false 
+  {
+    label: "Customers",
+    to: "/customers",
+    end: false
   },
   {
-  label: "Sales",
-  to: "/sales",
-  end: false,
-},
+    label: "Warehouses",
+    to: "/warehouses",
+    end: false
+  },
+  {
+    label: "Purchases",
+    to: "/purchases",
+    end: false
+  },
+  {
+    label: "Goods Receipts",
+    to: "/receipts",
+    end: false
+  },
+  {
+    label: "Invoices",
+    to: "/invoices",
+    end: false
+  },
+  {
+    label: "Accounts Payable",
+    to: "/accounts-payable",
+    end: false
+  },
+  {
+    label: "Sales",
+    to: "/sales",
+    end: false
+  },
+  {
+    label: "Expenses",
+    to: "/expenses",
+    end: false
+  },
 ];
 
 export function Sidebar({ isOpen, onClose }) {

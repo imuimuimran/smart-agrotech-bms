@@ -76,11 +76,11 @@ export const API_ENDPOINTS = {
   },
 
   WAREHOUSES: {
-  LIST: "/warehouses",
-  CREATE: "/warehouses",
-  DETAILS: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
-  UPDATE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
-  DELETE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+    LIST: "/warehouses",
+    CREATE: "/warehouses",
+    DETAILS: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+    UPDATE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
+    DELETE: (publicId) => `/warehouses/${encodeURIComponent(publicId)}`,
   },
 
   PURCHASES: {
@@ -90,7 +90,7 @@ export const API_ENDPOINTS = {
     ACTION: (id, action) => `/purchases/${encodeURIComponent(id)}/${action}`,
   },
 
-    RECEIPTS: {
+  RECEIPTS: {
     LIST: "/purchases/goods-receipts",
     CREATE: "/purchases/goods-receipts",
     DETAILS: (id) => `/purchases/goods-receipts/${encodeURIComponent(id)}`,
@@ -99,16 +99,24 @@ export const API_ENDPOINTS = {
     RESOLVE: (id) => `/purchases/receiving-discrepancies/${encodeURIComponent(id)}/resolve`,
   },
 
-    INVOICES: {
+  INVOICES: {
     LIST: "/purchases/purchase-invoices",
     CREATE: "/purchases/purchase-invoices",
     DETAILS: (id) => `/purchases/purchase-invoices/${encodeURIComponent(id)}`,
     ACTION: (id, action) => `/purchases/purchase-invoices/${encodeURIComponent(id)}/${action}`,
   },
-  
+
   ACCOUNTS_PAYABLE: {
     LIST: "/purchases/accounts-payable",
     SUPPLIER_DUE: "/purchases/accounts-payable/supplier-due",
+  },
+
+  EXPENSES: {
+    LIST: "/expenses",
+    CREATE: "/expenses",
+    DETAILS: (publicId) => `/expenses/${encodeURIComponent(publicId)}`,
+    UPDATE: (publicId) => `/expenses/${encodeURIComponent(publicId)}`,
+    DELETE: (publicId) => `/expenses/${encodeURIComponent(publicId)}`,
   },
 
 };
