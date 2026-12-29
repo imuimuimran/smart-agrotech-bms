@@ -64,9 +64,9 @@ router.use("/purchases", purchaseRoutes);
 // Purchase Returns remain available under the same prefix
 router.use("/purchases", purchaseReturnRoutes);
 
-router.use("/sales", saleRoutes);
-
 router.use("/sales", saleReturnRoutes);
+
+router.use("/sales", saleRoutes);
 
 router.use("/accounting", returnFinancialReconciliationRoutes);
 

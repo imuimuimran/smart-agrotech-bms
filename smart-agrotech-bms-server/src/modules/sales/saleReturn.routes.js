@@ -1,4 +1,12 @@
+import { z } from "zod";
 import express from "express";
+
+import {
+  handleListSaleReturns,
+  handleGetSaleReturnDetails,
+  handleGetReturnEligibility,
+} from "./saleReturn.queries.js";
+
 import verifyToken from "../../middlewares/auth.middleware.js";
 import authorize from "../../middlewares/authorize.middleware.js";
 import validateRequest from "../../middlewares/validate.middleware.js";
@@ -10,6 +18,8 @@ import {
   unifiedRejectSaleReturnSchema,
 } from "./saleReturn.validation.js";
 
+const createSaleReturnRequestSchema = z.object({ body: createSaleReturnSchema });
+
 const router = express.Router();
 
 /**
@@ -20,7 +30,7 @@ router.post(
   "/returns",
   verifyToken,
   authorize(ROLES.ADMIN, ROLES.MODERATOR),
-  validateRequest(createSaleReturnSchema),
+  validateRequest(createSaleReturnRequestSchema),
   SaleReturnController.createSaleReturn
 );
 
@@ -84,5 +94,16 @@ router.post(
   validateRequest(saleReturnWorkflowParamSchema),
   SaleReturnController.processSaleReturn
 );
+
+router.get("/returns", verifyToken, authorize(ROLES.ADMIN, ROLES.MODERATOR), handleListSaleReturns);
+
+router.get(
+  "/returns/eligible/:salePublicId",
+  verifyToken,
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
+  handleGetReturnEligibility
+);
+
+router.get("/returns/:publicId", verifyToken, authorize(ROLES.ADMIN, ROLES.MODERATOR), handleGetSaleReturnDetails);
 
 export const saleReturnRoutes = router;
