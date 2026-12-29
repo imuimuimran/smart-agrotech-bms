@@ -275,12 +275,9 @@ SaleReturnSchema.query.withDeleted = function () {
   return this.setOptions({ withDeleted: true });
 };
 
-SaleReturnSchema.pre(/^find/, function (next) {
-  if (this.getOptions().withDeleted) {
-    return next();
-  }
+SaleReturnSchema.pre(/^find/, function () {
+  if (this.getOptions().withDeleted) return;
   this.where({ isDeleted: false });
-  next();
 });
 
 // High-Performance Business Database Query Lookup Indexes

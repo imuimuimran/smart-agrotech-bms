@@ -267,12 +267,10 @@ PurchaseReturnSchema.query.withDeleted = function () {
   return this.setOptions({ withDeleted: true });
 };
 
-PurchaseReturnSchema.pre(/^find/, function (next) {
-  if (this.getOptions().withDeleted) {
-    return next();
-  }
+PurchaseReturnSchema.pre(/^find/, function () {
+  if (this.getOptions().withDeleted) return;
+
   this.where({ isDeleted: false });
-  next();
 });
 
 // 12.2-C Operational Query Compound Indexes
