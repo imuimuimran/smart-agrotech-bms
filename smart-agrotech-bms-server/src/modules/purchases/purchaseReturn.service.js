@@ -1,20 +1,22 @@
 import mongoose from "mongoose";
 import ApiError from "../../shared/ApiError.js";
 import HTTP_STATUS from "../../constants/httpStatus.js";
-import { Purchase } from "./purchase.model.js"; 
+import { PurchaseOrder } from "./purchase.model.js";
 import { GoodsReceipt } from "./goodsReceipt.model.js";
 import Product from "../products/product.model.js";
 import { PurchaseReturn } from "./purchaseReturn.model.js";
 import { getNextSequence } from "../../utils/sequence.util.js";
-import generatePublicId from "../../utils/generatePublicId.js"; 
+import generatePublicId from "../../utils/generatePublicId.js";
 import { ActivityLogService } from "../activity-logs/activityLog.service.js";
 import { InventoryService } from "../inventory/inventory.service.js";
 import ROLES from "../../constants/roles.js";
-import { 
-  PURCHASE_RETURN_STATUS, 
+import {
+  PURCHASE_RETURN_STATUS,
   isPurchaseReturnTransitionAllowed,
-  PURCHASE_RETURN_TYPE 
+  PURCHASE_RETURN_TYPE
 } from "./purchaseReturn.constants.js";
+
+const httpStatus = HTTP_STATUS;
 
 /**
  * Phase 12.4.2 — Consecutive Return Number Generation Engine
@@ -30,9 +32,9 @@ const generatePurchaseReturnNumber = async (session) => {
  * Confirms PO exists and belongs to the specified vendor parameter.
  */
 const getValidPurchase = async (purchaseId, supplierId, session = null) => {
-  const query = Purchase.findById(purchaseId);
+  const query = PurchaseOrder.findById(purchaseId);
   if (session) query.session(session);
-  
+
   const purchase = await query;
   if (!purchase) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, "Original purchase order record not found.");
@@ -55,7 +57,10 @@ const getValidGoodsReceipt = async (goodsReceiptId, purchaseId, supplierId, ware
   if (!goodsReceipt) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, "Goods receipt note not found.");
   }
-  if (String(goodsReceipt.purchaseId) !== String(purchaseId)) {
+  if (goodsReceipt.status !== "FINALIZED") {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, "Goods can only be returned from a goods receipt that has been inspected and posted to stock.");
+  }
+  if (String(goodsReceipt.purchaseOrderId) !== String(purchaseId)) {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, "The goods receipt note does not belong to the specified purchase order.");
   }
   if (String(goodsReceipt.supplierId) !== String(supplierId)) {
@@ -68,31 +73,20 @@ const getValidGoodsReceipt = async (goodsReceiptId, purchaseId, supplierId, ware
 };
 
 /**
- * Phase 12.4.4.2 — Get Eligible Return Quantity Helper
- * Computes historical quantities already returned under completed vouchers.
+ * Quantity of one product already returned from a goods receipt (COMPLETED returns only).
  */
-const getEligibleReturnQuantity = async ({
-  purchaseId,
-  goodsReceiptId,
-  purchaseItemId,
-  goodsReceiptItemId,
-}) => {
+const getEligibleReturnQuantity = async ({ goodsReceiptId, productId }) => {
   const existingReturns = await PurchaseReturn.find({
-    purchaseId,
     goodsReceiptId,
     isDeleted: false,
     status: "COMPLETED",
-    "items.purchaseItemId": purchaseItemId,
-    "items.goodsReceiptItemId": goodsReceiptItemId,
+    "items.productId": productId,
   }).select("items");
 
   let previouslyReturnedQuantity = 0;
   for (const purchaseReturn of existingReturns) {
     for (const item of purchaseReturn.items) {
-      if (
-        String(item.purchaseItemId) === String(purchaseItemId) &&
-        String(item.goodsReceiptItemId) === String(goodsReceiptItemId)
-      ) {
+      if (String(item.productId) === String(productId)) {
         previouslyReturnedQuantity += item.returnQuantity;
       }
     }
@@ -101,16 +95,16 @@ const getEligibleReturnQuantity = async ({
 };
 
 /**
- * Phase 12.4.4.3 — Determine Authoritative Received Quantity Helper
+ * Goods receipt lines are identified by product (each product appears once per receipt).
  */
-const findGoodsReceiptItem = (goodsReceipt, goodsReceiptItemId) => {
+const findGoodsReceiptItem = (goodsReceipt, productId) => {
   const item = goodsReceipt.items.find(
-    (receiptItem) => String(receiptItem._id) === String(goodsReceiptItemId)
+    (receiptItem) => String(receiptItem.productId) === String(productId)
   );
   if (!item) {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
-      "Goods receipt item does not belong to the specified goods receipt"
+      "This product was not received on the specified goods receipt."
     );
   }
   return item;
@@ -125,10 +119,8 @@ const calculateRemainingEligibleQuantity = async ({
   goodsReceiptItem,
 }) => {
   const previouslyReturnedQuantity = await getEligibleReturnQuantity({
-    purchaseId,
     goodsReceiptId,
-    purchaseItemId: goodsReceiptItem.purchaseItemId || goodsReceiptItem._id, 
-    goodsReceiptItemId: goodsReceiptItem._id,
+    productId: goodsReceiptItem.productId,
   });
 
   const receivedQuantity = Number(goodsReceiptItem.acceptedQuantity ?? 0);
@@ -160,7 +152,7 @@ const prepareAuthoritativeReturnItems = async ({
       );
     }
 
-    const goodsReceiptItem = findGoodsReceiptItem(goodsReceipt, requestedItem.goodsReceiptItemId);
+    const goodsReceiptItem = findGoodsReceiptItem(goodsReceipt, requestedItem.productId);
 
     if (String(goodsReceiptItem.productId) !== String(requestedItem.productId)) {
       throw new ApiError(
@@ -189,8 +181,6 @@ const prepareAuthoritativeReturnItems = async ({
       productId: product._id,
       productNameSnapshot: product.productName,
       skuSnapshot: product.sku,
-      purchaseItemId: goodsReceiptItem.purchaseItemId || requestedItem.purchaseItemId, 
-      goodsReceiptItemId: goodsReceiptItem._id,
       receivedQuantity: Number(goodsReceiptItem.acceptedQuantity ?? 0),
       returnQuantity: requestedItem.returnQuantity,
       unitCost: mongoose.Types.Decimal128.fromString(authoritativeUnitCost.toFixed(2)),
@@ -257,7 +247,7 @@ const prepareAuthoritativeReplacementItems = async (replacementItemsInput, retur
       );
     }
 
-    if (product.status !== "ACTIVE") {
+    if (product.status !== "active") {
       throw new ApiError(
         HTTP_STATUS.BAD_REQUEST,
         `Replacement product "${product.productName}" is not eligible for inventory operations.`
@@ -346,7 +336,7 @@ const createPurchaseReturn = async (payload, reqUser) => {
       createdBy: reqUser.id,
       updatedBy: reqUser.id,
     });
-    
+
     await purchaseReturn.save({ session });
 
     // 6. Create systemic audit trail integration footprint [Page 1]
@@ -481,8 +471,8 @@ export const transitionPurchaseReturnStatus = async (returnPublicId, nextStatus,
  */
 export const submitPurchaseReturnForApproval = async (returnPublicId, reqUser) => {
   return await transitionPurchaseReturnStatus(
-    returnPublicId, 
-    PURCHASE_RETURN_STATUS.PENDING_APPROVAL, 
+    returnPublicId,
+    PURCHASE_RETURN_STATUS.PENDING_APPROVAL,
     reqUser
   );
 };
@@ -494,8 +484,8 @@ export const submitPurchaseReturnForApproval = async (returnPublicId, reqUser) =
  */
 export const approvePurchaseReturn = async (returnPublicId, reqUser) => {
   return await transitionPurchaseReturnStatus(
-    returnPublicId, 
-    PURCHASE_RETURN_STATUS.APPROVED, 
+    returnPublicId,
+    PURCHASE_RETURN_STATUS.APPROVED,
     reqUser
   );
 };
@@ -528,8 +518,8 @@ export const rejectPurchaseReturn = async (returnPublicId, payload, reqUser) => 
   }
 
   return await transitionPurchaseReturnStatus(
-    returnPublicId, 
-    PURCHASE_RETURN_STATUS.REJECTED, 
+    returnPublicId,
+    PURCHASE_RETURN_STATUS.REJECTED,
     reqUser
   );
 };
@@ -541,8 +531,8 @@ export const rejectPurchaseReturn = async (returnPublicId, payload, reqUser) => 
  */
 export const cancelPurchaseReturn = async (returnPublicId, reqUser) => {
   return await transitionPurchaseReturnStatus(
-    returnPublicId, 
-    PURCHASE_RETURN_STATUS.CANCELLED, 
+    returnPublicId,
+    PURCHASE_RETURN_STATUS.CANCELLED,
     reqUser
   );
 };
@@ -582,9 +572,9 @@ const prepareOutboundStockInstructions = (purchaseReturn, userId) => {
     return {
       productId: item.productId,
       warehouseId: purchaseReturn.warehouseId,
-      quantity: item.returnQuantity, 
+      quantity: item.returnQuantity,
       unitCost: numericalCostBasis,
-      referenceType: "PURCHASE_RETURN", 
+      referenceType: "PURCHASE_RETURN",
       referenceId: purchaseReturn._id,
       postedBy: userId,
       remarks: `Outbound procurement return shipment issued for voucher ${purchaseReturn.returnNumber}`,
@@ -622,8 +612,8 @@ export const processPurchaseReturn = async (returnPublicId, reqUser) => {
 
     // Rule 1 & Rule 2 Protection: Block execution if return is COMPLETED, CANCELLED, REJECTED, or DRAFT [INDEX]
     if (
-      purchaseReturn.status === PURCHASE_RETURN_STATUS.COMPLETED || 
-      purchaseReturn.status === PURCHASE_RETURN_STATUS.CANCELLED || 
+      purchaseReturn.status === PURCHASE_RETURN_STATUS.COMPLETED ||
+      purchaseReturn.status === PURCHASE_RETURN_STATUS.CANCELLED ||
       purchaseReturn.status === PURCHASE_RETURN_STATUS.REJECTED ||
       purchaseReturn.status === PURCHASE_RETURN_STATUS.DRAFT ||
       purchaseReturn.status === PURCHASE_RETURN_STATUS.PENDING_APPROVAL
@@ -645,7 +635,7 @@ export const processPurchaseReturn = async (returnPublicId, reqUser) => {
 
     // Revalidate item thresholds against remaining eligible quantities to prevent over-returns
     for (const item of purchaseReturn.items) {
-      const goodsReceiptItem = findGoodsReceiptItem(goodsReceipt, item.goodsReceiptItemId);
+      const goodsReceiptItem = findGoodsReceiptItem(goodsReceipt, item.productId);
       const remainingEligible = await calculateRemainingEligibleQuantity({
         purchaseId: purchaseReturn.purchaseId,
         goodsReceiptId: purchaseReturn.goodsReceiptId,
@@ -679,10 +669,10 @@ export const processPurchaseReturn = async (returnPublicId, reqUser) => {
         quantity: instruction.quantity,
         referenceType: instruction.referenceType,
         referenceId: instruction.referenceId, // Tied authoritatively to PurchaseReturn._id [INDEX]
-        unitCost: instruction.unitCost, 
+        unitCost: instruction.unitCost,
         postedBy: instruction.postedBy,
         remarks: instruction.remarks,
-        session, 
+        session,
       });
     }
 
@@ -695,7 +685,7 @@ export const processPurchaseReturn = async (returnPublicId, reqUser) => {
           quantity: instruction.quantity,
           referenceType: instruction.referenceType,
           referenceId: instruction.referenceId, // Traceable back to the same PurchaseReturn._id [INDEX]
-          unitCost: instruction.unitCost, 
+          unitCost: instruction.unitCost,
           postedBy: instruction.postedBy,
           remarks: instruction.remarks,
           transactionType: "PURCHASE_RECEIPT",
