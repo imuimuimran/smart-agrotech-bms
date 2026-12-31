@@ -56,6 +56,10 @@ import SalesPage from "./pages/sales/SalesPage.jsx";
 import SaleCreatePage from "./pages/sales/SaleCreatePage.jsx";
 import SaleDetailsPage from "./pages/sales/SaleDetailsPage.jsx";
 
+import SaleReturnsPage from "./pages/returns/SaleReturnsPage.jsx";
+import SaleReturnCreatePage from "./pages/returns/SaleReturnCreatePage.jsx";
+import SaleReturnDetailsPage from "./pages/returns/SaleReturnDetailsPage.jsx";
+
 import ExpensesPage from "./pages/expenses/ExpensesPage.jsx";
 import ExpenseFormPage from "./pages/expenses/ExpenseFormPage.jsx";
 
@@ -136,6 +140,10 @@ export function App() {
         <Route path="/sales/new" element={<SaleCreatePage />} />
         <Route path="/sales/:publicId" element={<SaleDetailsPage />} />
         <Route path="/sales" element={<SalesPage />} />
+
+        <Route path="/sale-returns" element={<SaleReturnsPage />} />
+        <Route path="/sale-returns/new" element={<SaleReturnCreatePage />} />
+        <Route path="/sale-returns/:publicId" element={<SaleReturnDetailsPage />} />
 
         <Route path="/expenses" element={<ExpensesPage />} />
         <Route path="/expenses/new" element={<ExpenseFormPage />} />

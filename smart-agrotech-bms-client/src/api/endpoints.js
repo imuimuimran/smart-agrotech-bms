@@ -75,6 +75,15 @@ export const API_ENDPOINTS = {
       `/sales/${encodeURIComponent(publicId)}/payments`,
   },
 
+  SALE_RETURNS: {
+    LIST: "/sales/returns",
+    CREATE: "/sales/returns",
+    DETAILS: (publicId) => `/sales/returns/${encodeURIComponent(publicId)}`,
+    ELIGIBLE: (salePublicId) => `/sales/returns/eligible/${encodeURIComponent(salePublicId)}`,
+    ACTION: (publicId, action) => `/sales/returns/${encodeURIComponent(publicId)}/${action}`,
+    RECONCILE: (publicId) => `/accounting/reconcile/sales/${encodeURIComponent(publicId)}`,
+  },
+
   WAREHOUSES: {
     LIST: "/warehouses",
     CREATE: "/warehouses",

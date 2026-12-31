@@ -201,6 +201,13 @@ export function SaleDetailsPage() {
             <Printer className="mr-2 h-4 w-4" /> Print
           </Button>
         </div>
+
+        <Link
+          to={`/sale-returns/new?sale=${sale.publicId}`}
+          className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Return items
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

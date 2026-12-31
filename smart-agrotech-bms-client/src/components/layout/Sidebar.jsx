@@ -64,6 +64,11 @@ const navigationItems = [
     end: false
   },
   {
+    label: "Sales Returns",
+    to: "/sale-returns",
+    end: false
+  },
+  {
     label: "Expenses",
     to: "/expenses",
     end: false
