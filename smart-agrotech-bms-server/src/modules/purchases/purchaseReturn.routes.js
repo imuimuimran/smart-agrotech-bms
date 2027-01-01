@@ -4,31 +4,37 @@ import verifyToken from "../../middlewares/auth.middleware.js";
 import authorize from "../../middlewares/authorize.middleware.js";
 import ROLES from "../../constants/roles.js";
 import { PurchaseReturnController } from "./purchaseReturn.controller.js";
-import { createPurchaseReturnSchema } from "./purchaseReturn.validation.js";
 import {
+  createPurchaseReturnRequestSchema,
   purchaseReturnPublicIdParamSchema,
   rejectPurchaseReturnSchema,
 } from "./purchaseReturn.validation.js";
+import {
+  handleListPurchaseReturns,
+  handleGetPurchaseReturnDetails,
+  handleGetPurchaseReturnEligibility,
+} from "./purchaseReturn.queries.js";
 
 const router = express.Router();
 
-/**
- * Create a new Purchase Return or Exchange Request
- * Route: POST /api/v1/purchases/returns
- * Permissions: Admin, Moderator
- */
 router.post(
   "/returns",
   verifyToken,
   authorize(ROLES.ADMIN, ROLES.MODERATOR),
-  validateRequest(createPurchaseReturnSchema),
+  validateRequest(createPurchaseReturnRequestSchema),
   PurchaseReturnController.createPurchaseReturn
 );
 
-/**
- * Submit for Approval (DRAFT → PENDING_APPROVAL)
- * Permissions: Admin, Moderator
- */
+// Read endpoints
+router.get("/returns", verifyToken, authorize(ROLES.ADMIN, ROLES.MODERATOR), handleListPurchaseReturns);
+router.get(
+  "/returns/eligible/:receiptId",
+  verifyToken,
+  authorize(ROLES.ADMIN, ROLES.MODERATOR),
+  handleGetPurchaseReturnEligibility
+);
+router.get("/returns/:publicId", verifyToken, authorize(ROLES.ADMIN, ROLES.MODERATOR), handleGetPurchaseReturnDetails);
+
 router.post(
   "/returns/:publicId/submit",
   verifyToken,
@@ -37,10 +43,6 @@ router.post(
   PurchaseReturnController.submitPurchaseReturn
 );
 
-/**
- * Approve Return Request (PENDING_APPROVAL → APPROVED)
- * Permissions: Admin Only (Sensitive Business Discretion Isolation)
- */
 router.post(
   "/returns/:publicId/approve",
   verifyToken,
@@ -49,10 +51,6 @@ router.post(
   PurchaseReturnController.approvePurchaseReturn
 );
 
-/**
- * Reject Return Request (PENDING_APPROVAL → REJECTED)
- * Permissions: Admin Only
- */
 router.post(
   "/returns/:publicId/reject",
   verifyToken,
@@ -61,10 +59,6 @@ router.post(
   PurchaseReturnController.rejectPurchaseReturn
 );
 
-/**
- * Cancel Return Request (DRAFT / PENDING_APPROVAL → CANCELLED)
- * Permissions: Admin, Moderator
- */
 router.post(
   "/returns/:publicId/cancel",
   verifyToken,
@@ -73,16 +67,13 @@ router.post(
   PurchaseReturnController.cancelPurchaseReturn
 );
 
-// /**
-//  * Execute Physical Stock Movements (PROCESSING → COMPLETED)
-//  * Permissions: Admin Only (Strict Inventory Ledger Isolation Boundary)
-//  */
-// router.post(
-//   "/returns/:publicId/process",
-//   verifyToken,
-//   authorize(ROLES.ADMIN),
-//   validateRequest(purchaseReturnPublicIdParamSchema),
-//   PurchaseReturnController.processPurchaseReturn
-// );
+// NEW: this route was commented out, so approved returns could never be completed
+router.post(
+  "/returns/:publicId/process",
+  verifyToken,
+  authorize(ROLES.ADMIN),
+  validateRequest(purchaseReturnPublicIdParamSchema),
+  PurchaseReturnController.processPurchaseReturn
+);
 
 export const purchaseReturnRoutes = router;
