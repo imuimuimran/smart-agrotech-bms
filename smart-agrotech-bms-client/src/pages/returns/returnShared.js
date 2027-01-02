@@ -20,3 +20,14 @@ export const RETURN_TYPE_LABELS = {
     RETURN: "Return",
     EXCHANGE: "Exchange",
 };
+
+// Purchase returns use different wording: goods leave the warehouse instead of entering it.
+export const PURCHASE_RETURN_STATUS_LABELS = {
+    DRAFT: "Draft",
+    PENDING_APPROVAL: "Waiting for approval",
+    APPROVED: "Approved",
+    REJECTED: "Rejected",
+    PROCESSING: "Processing",
+    COMPLETED: "Goods sent back",
+    CANCELLED: "Cancelled",
+};
